@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Smart Shopper AI — Final (Steps 1–21)</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{ --brand:#4f46e5; --accent:#06b6d4; --muted:#6b7280; }
+  body{ -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+  .card{ transition: transform .28s cubic-bezier(.2,.8,.2,1), box-shadow .28s; }
+  .card:hover{ transform: translateY(-6px); box-shadow: 0 16px 40px rgba(15,23,42,0.12); }
+  .star{ cursor:pointer; font-size:18px; color:#cbd5e1; transition: transform .12s ease; }
+  .star.selected{ color:#f59e0b; transform:scale(1.15); }
+  .mic-btn{ background:#ef4444; color:#fff; border-radius:8px; padding:6px 8px; }
+  .fade{ animation: fadeIn 360ms ease both; }
+  @keyframes fadeIn{ from{opacity:0; transform:translateY(6px)} to{opacity:1; transform:none} }
+  .fly-dot{ position:fixed; width:12px; height:12px; border-radius:50%; z-index:9999; pointer-events:none; transition: transform .7s cubic-bezier(.2,.8,.2,1), opacity .7s; }
+  .confetti{ position:fixed; width:8px; height:8px; border-radius:3px; z-index:9999; pointer-events:none; animation: fall 2.5s linear forwards; }
+  @keyframes fall{0%{transform:translateY(0) rotate(0);}100%{transform:translateY(800px) rotate(360deg);} }
+  @media (prefers-reduced-motion: reduce){ .card, .fly-dot, .confetti, .fade { animation: none !important; transition: none !important; } }
+  .hidden { display:none!important; }
+  /* small admin notification badge */
+  .notif-badge{ background:#ef4444;color:white;padding:2px 6px;border-radius:999px;font-size:12px;margin-left:6px;}
+  /* loader */
+  .loader { border:4px solid rgba(0,0,0,0.06); border-left-color:var(--brand); border-radius:50%; width:28px; height:28px; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg);} }
+</style>
+</head>
+<body class="bg-gray-50 dark:bg-slate-900 text-slate-900 dark:text-gray-100 font-sans">
+
+<!-- HEADER -->
+<header class="bg-white dark:bg-slate-800 border-b">
+    <div class="max-w-7xl mx-auto flex items-center justify-between p-4 md:p-6">
+      <div class="flex items-center gap-3">
+        <div class="rounded-md bg-indigo-50 text-indigo-700 p-2">🛒</div>
+        <div>
+          <h1 class="text-lg md:text-2xl font-bold">Smart Shopper AI</h1>
+          <p class="text-xs text-gray-500 dark:text-slate-300">Final Demo — Steps 1–21</p>
+        </div>
+      </div>
+  
+      <div class="flex items-center gap-3">
+        <button id="themeToggle" class="px-3 py-2 rounded-md bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-sm">Dark</button>
+  
+        <button id="adminBtn" class="px-3 py-2 rounded-md bg-white dark:bg-slate-700 border">
+          Admin
+          <span id="adminNotif" class="notif-badge hidden">0</span>
+        </button>
+  
+        <button id="cartBtn" class="relative px-3 py-2 rounded-md bg-white dark:bg-slate-700 border">
+          🛒 Cart
+          <span id="cartBadge" class="absolute -top-2 -right-2 bg-red-500 text-white text-xs px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <!-- ====== END REPLACEMENT ====== -->
+  
+<main class="max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+
+  <!-- HERO + START -->
+  <section class="bg-white dark:bg-slate-800 rounded-lg p-5 md:p-8 shadow-sm">
+    <div class="md:flex md:items-center md:justify-between">
+      <div>
+        <h2 class="text-2xl md:text-3xl font-bold mb-1">Welcome to Smart Shopper AI</h2>
+        <p class="text-sm text-gray-600 dark:text-slate-300">A demo e-commerce with AI-like suggestions, voice search, demo payments & delivery simulation.</p>
+      </div>
+      <div class="mt-3 md:mt-0 flex items-center gap-3">
+        <select id="voiceLang" class="rounded border px-3 py-2 text-sm">
+          <option value="en-US">English</option>
+          <option value="bn-BD">Bangla</option>
+        </select>
+        <button id="startShoppingBtn" class="px-4 py-2 rounded-md text-sm" style="background:var(--brand); color:white;">Start Shopping</button>
+      </div>
+    </div>
+    <div id="welcomeBanner" class="mt-4 hidden p-3 rounded-md bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-200">
+      🚀 <strong>Welcome to Smart Shopper!</strong> Use search or click the mic to speak a product name.
+    </div>
+  </section>
+
+  <!-- SEARCH + VOICE + SMART SUGGEST -->
+  <section class="bg-white dark:bg-slate-800 rounded-lg p-5 md:p-6 shadow-sm">
+    <div class="flex gap-3 items-center">
+      <div class="flex-1 flex gap-3">
+        <input id="searchInput" class="flex-1 border rounded-md px-4 py-2 text-sm" placeholder="Search products (type or click mic)"/>
+        <button id="micBtn" title="Voice search" class="mic-btn" aria-label="Start voice search">🎤</button>
+      </div>
+      <button id="smartSuggest" class="ml-2 px-4 py-2 bg-violet-500 text-white rounded-md shadow-sm">🤖 Smart Suggestion</button>
+    </div>
+  </section>
+
+  <!-- PRODUCTS GRID -->
+  <section class="bg-white dark:bg-slate-800 rounded-lg p-5 md:p-6 shadow-sm">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-semibold">Products</h3>
+      <div class="text-sm text-gray-500">Tip: say product name after clicking mic</div>
+    </div>
+    <div id="productGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+  </section>
+
+  <!-- CART + ANALYTICS -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div class="bg-white dark:bg-slate-800 rounded-lg p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-semibold">Your Cart</h3>
+        <div class="text-xs text-gray-500">Saved in localStorage</div>
+      </div>
+      <ul id="cartList" class="space-y-2 text-sm"></ul>
+      <div class="mt-4 flex items-center justify-between">
+        <div class="text-sm font-semibold">Total: $<span id="cartTotal">0</span></div>
+        <div class="flex items-center gap-2">
+          <button id="checkoutBtn" class="px-4 py-2 bg-teal-500 text-white rounded-md">Checkout</button>
+          <button id="exportBtn" class="text-sm text-slate-500 underline">Export</button>
+          <button id="clearBtn" class="text-sm text-rose-600 underline">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bg-white dark:bg-slate-800 rounded-lg p-5 shadow-sm">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-semibold">User Behavior Analytics</h3>
+        <div class="text-xs text-gray-500">auto-saved</div>
+      </div>
+      <ul id="analyticsList" class="text-sm space-y-1 max-h-56 overflow-auto"></ul>
+    </div>
+  </section>
+
+  <!-- ORDER SUMMARY (collapsible) -->
+  <section id="orderSummary" class="bg-white dark:bg-slate-800 rounded-lg p-5 md:p-6 shadow-sm hidden">
+    <h3 class="font-semibold mb-3">Order Summary</h3>
+    <ul id="checkoutCart" class="text-sm space-y-1"></ul>
+    <div class="mt-3 font-bold">Total: $<span id="checkoutTotal">0</span></div>
+  </section>
+
+</main>
+
+<!-- ADMIN PANEL (hidden by default) -->
+<div id="adminPanel" class="hidden fixed inset-0 bg-black/50 z-50 flex items-start justify-center p-6">
+  <div class="bg-white dark:bg-slate-800 rounded-lg w-full max-w-4xl p-4 space-y-4 overflow-auto" style="max-height:90vh">
+    <div class="flex items-center justify-between">
+      <h2 class="text-lg font-semibold">Admin Panel</h2>
+      <div class="flex items-center gap-2">
+        <button id="closeAdmin" class="px-3 py-2 rounded border">Close</button>
+        <button id="clearOrders" class="px-3 py-2 bg-rose-600 text-white rounded">Clear Orders</button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <h3 class="font-medium">Orders</h3>
+        <ul id="ordersList" class="space-y-2 mt-2 text-sm max-h-72 overflow-auto"></ul>
+      </div>
+      <div>
+        <h3 class="font-medium">Notifications</h3>
+        <ul id="adminNotifications" class="space-y-2 mt-2 text-sm max-h-72 overflow-auto"></ul>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modalBackdrop" class="hidden fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
+  <div id="modal" class="bg-white dark:bg-slate-800 rounded-lg max-w-lg w-full p-5 space-y-4">
+    <div id="modalContent"></div>
+    <div class="flex justify-end gap-2">
+      <button id="modalClose" class="px-3 py-2 rounded-md border">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRMATION TOAST -->
+<div id="confirmation" class="hidden fixed bottom-6 right-6 bg-green-600 text-white px-4 py-2 rounded shadow">Order placed successfully!</div>
+
+<script>
+/* ===========================
+  Final: Steps 1–21 single file
+  - All features integrated
+  - Payment demo + Delivery simulation
+  - Admin notifications + Orders
+  =========================== */
+
+const STORAGE = {
+  cart: 'ss_cart_v21',
+  analytics: 'ss_analytics_v21',
+  ratings: 'ss_ratings_v21',
+  theme: 'ss_theme_v21',
+  lang: 'ss_lang_v21',
+  orders: 'ss_orders_v21'
+};
+
+/* ---------- product data ---------- */
+const PRODUCTS = [
+  {id:1,name:"Laptop Pro 14",price:1200,category:"Electronics",img:"https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=1000&q=60"},
+  {id:2,name:"Smartphone X",price:800,category:"Electronics",img:"https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=1000&q=60"},
+  {id:3,name:"Noise Headphones",price:150,category:"Electronics",img:"https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=1000&q=60"},
+  {id:4,name:"Sport Shoes",price:80,category:"Fashion",img:"https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=1000&q=60"},
+  {id:5,name:"Classic Watch",price:200,category:"Accessories",img:"https://images.unsplash.com/photo-1518546305926-2f87c0a5b5be?w=1000&q=60"},
+  {id:6,name:"Travel Backpack",price:60,category:"Accessories",img:"https://images.unsplash.com/photo-1526178611576-1b0a5a7e9f4b?w=1000&q=60"}
+];
+
+/* ---------- state ---------- */
+let cart = loadJSON(STORAGE.cart, []);
+let analytics = loadJSON(STORAGE.analytics, []);
+let ratings = loadJSON(STORAGE.ratings, {});
+let orders = loadJSON(STORAGE.orders, []); // array of orders
+let recognition = null, micListening = false;
+
+/* ---------- helpers ---------- */
+function saveJSON(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+function loadJSON(k,def){ try{ const t = JSON.parse(localStorage.getItem(k)); return t===null?def:t; }catch{ return def; } }
+function logAnalytics(text){ const ts = new Date().toLocaleTimeString(); analytics.unshift(`${text} (${ts})`); if(analytics.length>400) analytics.pop(); saveJSON(STORAGE.analytics, analytics); renderAnalytics(); }
+
+/* ---------- THEME ---------- */
+(function initTheme(){
+  const saved = localStorage.getItem(STORAGE.theme);
+  if(saved === 'dark'){ document.documentElement.classList.add('dark'); document.getElementById('themeToggle').textContent='Light'; }
+  else { document.documentElement.classList.remove('dark'); document.getElementById('themeToggle').textContent='Dark'; }
+  document.getElementById('themeToggle').addEventListener('click', ()=>{
+    const isDark = document.documentElement.classList.toggle('dark');
+    document.getElementById('themeToggle').textContent = isDark ? 'Light' : 'Dark';
+    localStorage.setItem(STORAGE.theme, isDark ? 'dark' : 'light');
+    logAnalytics(`Theme changed to: ${isDark ? 'dark' : 'light'}`);
+  });
+})();
+
+/* ---------- PRODUCTS RENDER ---------- */
+const productGrid = document.getElementById('productGrid');
+function createStarsHtml(pid){ const r = ratings[pid] || 0; let html=''; for(let i=1;i<=5;i++) html += `<span class="star ${i<=r ? 'selected':''}" data-p="${pid}" data-star="${i}">&#9733;</span>`; return html; }
+function renderProducts(list = PRODUCTS){
+  productGrid.innerHTML = '';
+  list.forEach(p=>{
+    const div = document.createElement('div');
+    div.className = 'card product-card bg-white dark:bg-slate-700 p-4 rounded-lg';
+    div.innerHTML = `
+      <img src="${p.img}" alt="${p.name}" class="w-full h-40 object-cover rounded-md mb-3"/>
+      <h4 class="font-semibold">${p.name}</h4>
+      <div class="text-sm text-slate-500 dark:text-slate-300">${p.category}</div>
+      <div class="mt-2 flex items-center justify-between">
+        <div class="text-lg font-bold">$${p.price}</div>
+        <div class="text-sm">${createStarsHtml(p.id)}</div>
+      </div>
+      <div class="mt-3 flex items-center gap-2">
+        <input type="number" min="1" value="1" class="qty-input border rounded px-2 py-1 w-20" data-id="${p.id}" />
+        <button class="add-btn px-3 py-1 rounded-md bg-indigo-600 text-white" data-id="${p.id}">Add to Cart</button>
+      </div>
+    `;
+    productGrid.appendChild(div);
+  });
+  attachStarHandlers();
+  attachAddHandlers();
+}
+
+/* ---------- STAR handlers ---------- */
+function attachStarHandlers(){
+  document.querySelectorAll('.star').forEach(el=>{
+    el.onclick = ()=> {
+      const pid = +el.getAttribute('data-p'); const star = +el.getAttribute('data-star');
+      ratings[pid] = star; saveJSON(STORAGE.ratings, ratings); renderProducts(); logAnalytics(`Rated: ${getProduct(pid).name} -> ${star}★`);
+    };
+  });
+}
+
+/* ---------- ADD handlers ---------- */
+function attachAddHandlers(){
+  document.querySelectorAll('.add-btn').forEach(btn=>{
+    btn.onclick = ()=>{
+      const id = +btn.getAttribute('data-id');
+      const qtyIn = document.querySelector(`.qty-input[data-id="${id}"]`);
+      const qty = Math.max(1, parseInt(qtyIn?.value||1));
+      addToCartById(id, qty, btn);
+    };
+  });
+}
+
+/* ---------- FLY TO CART ---------- */
+function flyToCart(startEl){
+  try{
+    const rect = startEl.getBoundingClientRect();
+    const badge = document.getElementById('cartBadge').getBoundingClientRect();
+    const dot = document.createElement('div'); dot.className = 'fly-dot'; dot.style.left = rect.left + rect.width/2 + 'px'; dot.style.top = rect.top + 'px';
+    dot.style.background = 'radial-gradient(circle,#ffd54a,#ff6f61)'; document.body.appendChild(dot);
+    requestAnimationFrame(()=> { dot.style.transform = `translate(${badge.left - rect.left}px, ${badge.top - rect.top}px) scale(.2)`; dot.style.opacity = '0.2'; });
+    setTimeout(()=> dot.remove(), 800);
+  }catch(e){}
+}
+
+/* ---------- CART logic: add / remove / update ---------- */
+function addToCartById(id, qty=1, btnEl=null){
+  const prod = getProduct(id); const existing = cart.find(c=>c.id===id);
+  if(existing){ existing.quantity = (existing.quantity||1) + qty; } else { cart.push({ id:prod.id, name:prod.name, price:prod.price, quantity:qty, category:prod.category }); }
+  saveJSON(STORAGE.cart, cart); renderCart(); logAnalytics(`Added to cart: ${prod.name} x${qty}`);
+  if(btnEl) flyToCart(btnEl);
+  showSmartSuggestionFor(prod);
+}
+let lastRemoved = null;
+function removeFromCart(id){
+  const idx = cart.findIndex(c=>c.id===id); if(idx===-1) return;
+  lastRemoved = cart[idx]; cart.splice(idx,1); saveJSON(STORAGE.cart, cart); renderCart(); logAnalytics(`Removed from cart: ${lastRemoved.name}`);
+  if(confirm(`Removed "${lastRemoved.name}". Undo?`)){
+    cart.push(lastRemoved); saveJSON(STORAGE.cart, cart); renderCart(); logAnalytics(`Undo remove: ${lastRemoved.name}`);
+  } else lastRemoved = null;
+}
+function renderCart(){
+  const list = document.getElementById('cartList'); list.innerHTML = ''; let total = 0;
+  cart.forEach(item=>{
+    const li = document.createElement('li'); li.className = 'flex items-center justify-between';
+    li.innerHTML = `
+      <div><div class="font-medium">${item.name}</div>
+      <div class="text-xs text-slate-500">Qty: <input class="cart-qty inline-block w-14 text-sm border rounded px-1" data-id="${item.id}" value="${item.quantity}" /></div></div>
+      <div class="text-right"><div class="font-semibold">$${item.price * item.quantity}</div>
+      <button class="text-rose-600 text-sm remove-btn mt-1" data-id="${item.id}">Remove</button></div>
+    `;
+    list.appendChild(li); total += item.price * item.quantity;
+  });
+  document.getElementById('cartTotal').textContent = total;
+  updateCartBadge(); attachCartHandlers(); saveJSON(STORAGE.cart, cart); renderCheckoutCart();
+}
+function debounce(fn, wait=300){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a), wait); }; }
+const saveQtyDebounced = debounce(()=>{ saveJSON(STORAGE.cart, cart); renderCart(); logAnalytics('Cart quantity saved'); }, 350);
+function attachCartHandlers(){
+  document.querySelectorAll('.remove-btn').forEach(b => { b.onclick = ()=> removeFromCart(+b.getAttribute('data-id')); });
+  document.querySelectorAll('.cart-qty').forEach(inp => {
+    inp.onchange = ()=> {
+      const id = +inp.getAttribute('data-id'); const q = Math.max(1, parseInt(inp.value||1));
+      cart.forEach(c=>{ if(c.id===id) c.quantity = q; });
+      saveQtyDebounced(); logAnalytics(`Updated qty: ${getProduct(id).name} -> ${q}`);
+    };
+  });
+}
+function updateCartBadge(){ const badge = document.getElementById('cartBadge'); const count = cart.reduce((s,i)=>s + (i.quantity||1), 0); badge.textContent = count; }
+
+/* ---------- SMART SUGGESTION ---------- */
+function smartSuggestFromContext(context){
+  const q = (typeof context === 'string') ? context.toLowerCase() : '';
+  let candidates = [];
+  if(context && typeof context === 'object' && context.category){
+    candidates = PRODUCTS.filter(p => p.category === context.category && !cart.some(c=>c.id===p.id));
+  }
+  if(!candidates.length && q){
+    candidates = PRODUCTS.filter(p => (p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)) && !cart.some(c=>c.id===p.id));
+  }
+  candidates.sort((a,b)=>{ const ra = ratings[a.id]||0, rb = ratings[b.id]||0; if(rb !== ra) return rb - ra; return a.price - b.price; });
+  return candidates.slice(0,4);
+}
+function showSmartSuggestionFor(contextItem){
+  const suggestions = smartSuggestFromContext(contextItem);
+  const html = suggestions.length ? `
+    <h3 class="text-lg font-semibold">Smart Suggestions</h3>
+    <p class="text-sm text-slate-500">Recommendations for you:</p>
+    <ul class="mt-3 space-y-2">${suggestions.map(r=>`<li class="p-2 border rounded flex items-center gap-3">
+      <img src="${r.img}" class="w-12 h-8 object-cover rounded" />
+      <div class="flex-1"><div class="font-medium">${r.name}</div><div class="text-xs text-slate-500">$${r.price} • ${r.category}</div></div>
+      <button class="px-3 py-1 bg-indigo-600 text-white rounded add-suggest" data-id="${r.id}">Add</button>
+    </li>`).join('')}</ul>
+  ` : `<h3 class="text-lg font-semibold">Smart Suggestions</h3><p class="text-sm text-slate-500">No suggestions right now.</p>`;
+  openModal(html);
+  document.querySelectorAll('.add-suggest').forEach(b=> { b.onclick = ()=>{ addToCartById(+b.getAttribute('data-id'),1); closeModal(); }; });
+  logAnalytics(`AI Suggested: ${suggestions.map(s=>s.name).join(', ') || 'none'}`);
+}
+document.getElementById('smartSuggest').addEventListener('click', ()=>{
+  if(cart.length) showSmartSuggestionFor(cart[cart.length-1]);
+  else { const lastSearch = document.getElementById('searchInput').value.trim(); if(lastSearch) showSmartSuggestionFor(lastSearch); else openModal('<p class="text-sm text-slate-500">No context. Search or add a product to see suggestions.</p>'); }
+});
+
+/* ---------- SEARCH + VOICE ---------- */
+const searchInput = document.getElementById('searchInput');
+searchInput.addEventListener('input', ()=>{ const q = searchInput.value.trim().toLowerCase(); const filtered = PRODUCTS.filter(p => p.name.toLowerCase().includes(q) || p.category.toLowerCase().includes(q)); renderProducts(filtered); logAnalytics(`Searched: "${q}"`); });
+
+/* ---------- VOICE recognition (Web Speech API) ---------- */
+const micBtn = document.getElementById('micBtn');
+function setupSpeech(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ micBtn.disabled = true; micBtn.title = "Voice not supported in this browser"; return; }
+  recognition = new SR();
+  recognition.lang = document.getElementById('voiceLang').value || 'en-US';
+  recognition.interimResults = false;
+  recognition.onstart = ()=>{ micBtn.textContent = "🎙️..."; micListening = true; logAnalytics('Voice: started'); };
+  recognition.onend = ()=>{ micBtn.textContent = "🎤"; micListening = false; logAnalytics('Voice: ended'); };
+  recognition.onerror = (e)=>{ micBtn.textContent="🎤"; micListening=false; console.error(e); logAnalytics('Voice error'); };
+  recognition.onresult = (ev)=> { const text = ev.results[0][0].transcript; searchInput.value = text; searchInput.dispatchEvent(new Event('input')); logAnalytics(`Voice search: "${text}"`); };
+}
+setupSpeech();
+document.getElementById('voiceLang').addEventListener('change', ()=> { if(recognition && !micListening) recognition.lang = document.getElementById('voiceLang').value; localStorage.setItem(STORAGE.lang, document.getElementById('voiceLang').value); });
+micBtn.addEventListener('click', ()=> { if(!recognition) return; try{ if(!micListening) recognition.start(); else recognition.stop(); }catch(e){ console.error(e); } });
+
+/* ---------- TTS helper ---------- */
+function speakMessage(text, lang='en-US'){ if(!('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(text); u.lang = lang; u.rate = 1.0; u.pitch = 1.0; const voices = speechSynthesis.getVoices(); const v = voices.find(x => x.lang && x.lang.startsWith(lang.split('-')[0])); if(v) u.voice = v; speechSynthesis.speak(u); }
+document.getElementById('startShoppingBtn').addEventListener('click', ()=>{ const lang = document.getElementById('voiceLang').value || 'en-US'; const welcome = (lang==='bn-BD') ? "স্বাগতম Smart Shopper-এ! আপনি আপনার পছন্দের পণ্যগুলো দেখতে পারেন।" : "Welcome to Smart Shopper! Start exploring your favorite products."; speakMessage(welcome, lang); document.getElementById('welcomeBanner').classList.remove('hidden'); setTimeout(()=> document.getElementById('welcomeBanner').classList.add('fade'), 20); setTimeout(()=> window.scrollTo({ top: document.getElementById('productGrid').offsetTop - 40, behavior: 'smooth' }), 300); logAnalytics('Started shopping (welcome played)'); });
+
+/* ---------- CHECKOUT + PAYMENT DEMO ---------- */
+document.getElementById('checkoutBtn').addEventListener('click', ()=>{
+  if(!cart.length){ alert('Your cart is empty'); return; }
+  // build payment form (demo)
+  const total = cart.reduce((s,i)=>s+i.price*i.quantity,0);
+  const html = `<h3 class="text-lg font-semibold">Checkout — Demo Payment</h3>
+    <div class="mt-2 text-sm">Total: <strong>$${total}</strong></div>
+    <form id="paymentForm" class="space-y-3 mt-3">
+      <input required id="p_name" placeholder="Full name" class="w-full border rounded px-2 py-2" />
+      <input required id="p_email" type="email" placeholder="Email" class="w-full border rounded px-2 py-2" />
+      <input required id="p_address" placeholder="Address" class="w-full border rounded px-2 py-2" />
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2">
+        <input required id="card_number" placeholder="Card number (demo)" class="w-full border rounded px-2 py-2 col-span-2" />
+        <input required id="card_cvv" placeholder="CVV" class="w-full border rounded px-2 py-2" />
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="submit" class="px-3 py-2 bg-indigo-600 text-white rounded">Pay (Demo)</button>
+        <div id="payLoader" class="hidden"><div class="loader"></div></div>
+      </div>
+    </form>`;
+  openModal(html);
+  document.getElementById('modalClose').onclick = closeModal;
+  document.getElementById('paymentForm').onsubmit = (ev)=>{
+    ev.preventDefault();
+    // simulate payment flow
+    document.getElementById('payLoader').classList.remove('hidden');
+    logAnalytics('Payment initiated (demo)');
+    setTimeout(()=> {
+      document.getElementById('payLoader').classList.add('hidden');
+      // simulate success
+      closeModal();
+      const orderId = 'ORD'+Date.now();
+      const order = {
+        id: orderId,
+        name: document.getElementById('p_name').value,
+        email: document.getElementById('p_email').value,
+        address: document.getElementById('p_address').value,
+        items: JSON.parse(JSON.stringify(cart)),
+        total,
+        status: 'Processing',
+        placedAt: new Date().toISOString()
+      };
+      orders.unshift(order); saveJSON(STORAGE.orders, orders);
+      // send admin notification
+      pushAdminNotification(`New Order: ${order.id} — $${order.total}`);
+      // clear cart
+      cart = []; saveJSON(STORAGE.cart, cart); renderCart();
+      // show confirmation & confetti
+      document.getElementById('confirmation').classList.remove('hidden');
+      confettiBurst();
+      logAnalytics(`Order placed: ${order.id}`);
+      // start delivery simulation for this order
+      simulateDelivery(order.id);
+      setTimeout(()=> document.getElementById('confirmation').classList.add('fade'), 20);
+      setTimeout(()=> document.getElementById('confirmation').classList.add('hidden'), 4200);
+    }, 1400);
+  };
+});
+
+/* ---------- Delivery Simulation ---------- */
+function simulateDelivery(orderId){
+  // pick random delivery person
+  const riders = ['Rafi', 'Nabila', 'Sajid', 'Mina', 'Rana'];
+  const rider = riders[Math.floor(Math.random()*riders.length)];
+  updateOrder(orderId, { deliveryAssigned: rider, status: 'Processing' });
+  logAnalytics(`Delivery assigned: ${rider} for ${orderId}`);
+  pushAdminNotification(`Delivery assigned: ${rider} for ${orderId}`);
+  // progress: Processing -> On the Way -> Delivered
+  setTimeout(()=> { updateOrder(orderId, { status: 'On the Way' }); logAnalytics(`${orderId} status: On the Way`); pushAdminNotification(`${orderId} status: On the Way`); }, 4000);
+  setTimeout(()=> { updateOrder(orderId, { status: 'Delivered' }); logAnalytics(`${orderId} status: Delivered`); pushAdminNotification(`${orderId} status: Delivered`); renderOrders(); }, 9000);
+}
+
+function updateOrder(orderId, patch){
+  orders = orders.map(o => o.id === orderId ? {...o, ...patch} : o);
+  saveJSON(STORAGE.orders, orders);
+  renderOrders();
+}
+
+/* ---------- Admin notifications & panel ---------- */
+function pushAdminNotification(text){
+  const ts = new Date().toLocaleTimeString();
+  const el = document.getElementById('adminNotifications');
+  const li = document.createElement('li');
+  li.innerHTML = `<div class="text-sm">${text} <span class="text-xs text-gray-400">(${ts})</span></div>`;
+  el.prepend(li);
+  // show badge
+  const badge = document.getElementById('adminNotif');
+  badge.classList.remove('hidden');
+  const count = Number(badge.textContent||0) + 1;
+  badge.textContent = count;
+}
+document.getElementById('adminBtn').addEventListener('click', ()=> { document.getElementById('adminPanel').classList.remove('hidden'); document.getElementById('adminNotif').classList.add('hidden'); document.getElementById('adminNotif').textContent = '0'; renderOrders(); });
+document.getElementById('closeAdmin').addEventListener('click', ()=> document.getElementById('adminPanel').classList.add('hidden'));
+document.getElementById('clearOrders').addEventListener('click', ()=> { if(!confirm('Clear all orders?')) return; orders = []; saveJSON(STORAGE.orders, orders); renderOrders(); logAnalytics('Orders cleared'); });
+
+function renderOrders(){
+  const el = document.getElementById('ordersList'); el.innerHTML = '';
+  orders.forEach(o=>{
+    const li = document.createElement('li'); li.className = 'p-2 border rounded';
+    li.innerHTML = `<div class="flex items-center justify-between"><div><strong>${o.id}</strong> • ${o.name}</div><div class="text-xs text-gray-500">${o.status}</div></div>
+      <div class="text-xs text-gray-500 mt-1">${new Date(o.placedAt).toLocaleString()}</div>
+      <div class="mt-2 text-sm">${o.items.map(i=>`${i.name} x${i.quantity}`).join(', ')}</div>
+      <div class="mt-2 text-sm font-semibold">Total: $${o.total}</div>
+      <div class="mt-2 text-xs text-slate-500">Rider: ${o.deliveryAssigned||'Not assigned'}</div>`;
+    el.appendChild(li);
+  });
+}
+
+/* ---------- Confetti ---------- */
+function confettiBurst(){
+  const colors = ['#FFD700','#FF4500','#00C853','#00B0FF','#FF6F61'];
+  for(let i=0;i<80;i++){
+    const c = document.createElement('div'); c.className = 'confetti'; c.style.left = Math.random()*window.innerWidth + 'px';
+    c.style.background = colors[Math.floor(Math.random()*colors.length)]; c.style.transform = `rotate(${Math.random()*360}deg)`; document.body.appendChild(c); setTimeout(()=> c.remove(), 2600);
+  }
+}
+
+/* ---------- Analytics, Export, Clear ---------- */
+function renderAnalytics(){ document.getElementById('analyticsList').innerHTML = analytics.map(a=>`<li>• ${a}</li>`).join(''); }
+document.getElementById('exportBtn').addEventListener('click', ()=> {
+  const data = { cart, analytics, ratings, orders, theme: localStorage.getItem(STORAGE.theme)||'light', exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'smart-shopper-data.json'; a.click(); URL.revokeObjectURL(url); logAnalytics('Exported data');
+});
+document.getElementById('clearBtn').addEventListener('click', ()=> {
+  if(!confirm('Clear cart, analytics and ratings?')) return; cart = []; analytics = []; ratings = {}; saveJSON(STORAGE.cart, cart); saveJSON(STORAGE.analytics, analytics); saveJSON(STORAGE.ratings, ratings); renderCart(); renderAnalytics(); renderProducts(); logAnalytics('Cleared data');
+});
+
+/* ---------- Helpers ---------- */
+function renderCheckoutCart(){ const el = document.getElementById('checkoutCart'); if(el) el.innerHTML = cart.map(i=>`<li>${i.name} x${i.quantity} - $${i.price * i.quantity}</li>`).join(''); const ct = document.getElementById('checkoutTotal'); if(ct) ct.textContent = cart.reduce((s,i)=>s+i.price*i.quantity,0); }
+function getProduct(id){ return PRODUCTS.find(p=>p.id===id) || {name:'Unknown', price:0}; }
+
+/* ---------- Init ---------- */
+renderProducts();
+renderCart();
+renderAnalytics();
+renderOrders();
+const savedLang = localStorage.getItem(STORAGE.lang); if(savedLang) document.getElementById('voiceLang').value = savedLang;
+document.getElementById('voiceLang').addEventListener('change', (e)=> { localStorage.setItem(STORAGE.lang, e.target.value); if(recognition) recognition.lang = e.target.value; logAnalytics(`Language set: ${e.target.value}`); });
+
+/* modal helpers */
+function openModal(html){ document.getElementById('modalContent').innerHTML = html; document.getElementById('modalBackdrop').classList.remove('hidden'); }
+function closeModal(){ document.getElementById('modalBackdrop').classList.add('hidden'); }
+document.getElementById('modalClose').addEventListener('click', closeModal);
+
+/* modal backdrop close */
+document.getElementById('modalBackdrop').addEventListener('click', (e)=>{ if(e.target.id === 'modalBackdrop') closeModal(); });
+
+/* admin notif initial hide */
+if(!orders.length){ document.getElementById('adminNotif').classList.add('hidden'); } else { document.getElementById('adminNotif').classList.remove('hidden'); document.getElementById('adminNotif').textContent = orders.length; }
+
+</script>
+
+</body>
+</html>
